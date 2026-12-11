@@ -74,12 +74,12 @@ Navigate with **↑ ↓**, confirm with **OK**.
 
 ## Installation
 
-Download the latest `adv_calc-v1.0.bin` from [**Releases**](https://github.com/flamyez/adv_calc/releases/latest).
+Download the latest `adv_calc-v1.3.bin` from [**Releases**](https://github.com/flamyez/adv_calc/releases/latest).
 
 ### Option A — SD card via Launcher *(recommended)*
 No need to reflash every time — just swap the `.bin` on the SD card when you want to use it.
 
-1. Copy `adv_calc-v1.0.bin` to the root of your SD card
+1. Copy `adv_calc-v1.3.bin` to the root of your SD card
 2. Insert SD card into Cardputer ADV
 3. Open Launcher → select the `.bin` → install
 
@@ -88,13 +88,13 @@ Replaces whatever is currently on the device. Good if you don't use the Launcher
 
 **Using [web.esphome.io](https://web.esphome.io) (browser, no install needed):**
 1. Connect Cardputer ADV via USB
-2. Open web.esphome.io → **Install** → pick `adv_calc-v1.0.bin`
+2. Open web.esphome.io → **Install** → pick `adv_calc-v1.3.bin`
 3. Done
 
 **Using esptool (command line):**
 ```bash
 esptool.py --chip esp32s3 --port COM3 --baud 1500000 \
-  write_flash 0x0 adv_calc-v1.0.bin
+  write_flash 0x0 adv_calc-v1.3.bin
 ```
 Replace `COM3` with your actual port (`/dev/ttyUSBx` on Linux/Mac).
 
@@ -114,16 +114,6 @@ Replace `COM3` with your actual port (`/dev/ttyUSBx` on Linux/Mac).
 2. Open `adv_calc/adv_calc.ino` in Arduino IDE
 3. Select board settings above
 4. **Sketch → Export Compiled Binary** to get a `.bin`, or just **Upload** directly
-
----
-
-## Known Issues
-
-| Issue | Details |
-|-------|---------|
-| `2Pi^2` gives `~39.48` instead of `~19.74` | Implicit multiplication binds tighter than `^`. Use `2*Pi^2` as a workaround. |
-| Quadratic equations not supported | `x^2 = 4` will give a wrong answer. The solver is linear-only. Planned for v1.1. |
-| Variable name collision | Don't use `e` as a variable name — it's reserved for Euler's number. Single-letter variables like `x`, `y`, `n` work fine. |
 
 ---
 
