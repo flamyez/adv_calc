@@ -17,7 +17,7 @@
 #include <SD.h>
 #include <math.h>
 
-#define FW_VERSION  "v1.2"
+#define FW_VERSION  "v1.3"
 
 // ─────────────────────────────────────────────
 //  Colour palette  (RGB565)
@@ -28,6 +28,7 @@
 #define C_WHITE     0xFFFF
 #define C_GREEN     0x07E0
 #define C_GRAY      0x7BEF   // history entries (readable on C_BG)
+#define C_ERROR_BG  0x8000   // #850000 approximated in RGB565
 
 // ─────────────────────────────────────────────
 //  Display geometry
@@ -89,6 +90,7 @@ int    convFirstIdx = -1;
 bool   degMode    = false;   // false = RAD, true = DEG
 
 String resultStr  = "";
+int    displayErrPos = -1;  // zero-based parser error position for the input row
 
 double lastAns    = 0;
 bool   hasAns     = false;
@@ -161,11 +163,14 @@ const int TAB_COUNT = sizeof(menuTabs) / sizeof(menuTabs[0]);
 //  scale is the value in the category's base unit (metre, kilogram, litre,
 //  second). Temperature uses its own conversion formula.
 // ─────────────────────────────────────────────
-enum ConvKind { CONV_LENGTH, CONV_MASS, CONV_TEMP, CONV_VOLUME, CONV_TIME };
+enum ConvKind {
+    CONV_LENGTH, CONV_MASS, CONV_TEMP, CONV_VOLUME, CONV_TIME,
+    CONV_AREA, CONV_PRESSURE, CONV_ENERGY, CONV_POWER, CONV_ANGLE, CONV_DATA
+};
 struct ConvUnit { const char* label; double scale; };
 struct ConvTab {
     const char* title;
-    ConvUnit units[6];
+    ConvUnit units[8];
     int count;
     ConvKind kind;
 };
@@ -176,6 +181,12 @@ ConvTab convTabs[] = {
     { "Temp",   {{"C",0}, {"F",0}, {"K",0}}, 3, CONV_TEMP },
     { "Volume", {{"L",1}, {"ML",0.001}, {"GAL",3.785411784}}, 3, CONV_VOLUME },
     { "Time",   {{"S",1}, {"MIN",60}, {"H",3600}, {"DAY",86400}}, 4, CONV_TIME },
+    { "Area",   {{"M2",1}, {"KM2",1e6}, {"CM2",1e-4}, {"HA",10000}, {"ACRE",4046.8564224}, {"FT2",0.09290304}}, 6, CONV_AREA },
+    { "Press",  {{"PA",1}, {"KPA",1000}, {"BAR",100000}, {"ATM",101325}, {"PSI",6894.757293}}, 5, CONV_PRESSURE },
+    { "Energy", {{"J",1}, {"KJ",1000}, {"CAL",4.184}, {"WH",3600}, {"KWH",3.6e6}}, 5, CONV_ENERGY },
+    { "Power",  {{"W",1}, {"KW",1000}, {"HP",745.699872}}, 3, CONV_POWER },
+    { "Angle",  {{"DEG",M_PI / 180.0}, {"RAD",1}, {"GRAD",M_PI / 200.0}, {"TURN",2.0 * M_PI}}, 4, CONV_ANGLE },
+    { "Data",   {{"B",1}, {"KB",1000}, {"MB",1e6}, {"GB",1e9}, {"KIB",1024}, {"MIB",1048576}, {"GIB",1073741824}}, 7, CONV_DATA },
 };
 const int CONV_TAB_COUNT = sizeof(convTabs) / sizeof(convTabs[0]);
 ConvUnit convFrom = {"KM", 1000};
@@ -217,6 +228,7 @@ void convInsertText(const String& s, int cursorOffset);
 //  '%' after a +/- term means "percent of the left operand": 200+10% = 220
 //  Errors set err/errPos instead of silently dropping input.
 // ─────────────────────────────────────────────
+bool syntaxOnly = false;
 struct Parser {
     const char* s;
     int         pos;
@@ -352,7 +364,7 @@ double Parser::parseFunc(const char* name) {
 
     if (!strcmp(name, "sin"))  { double t = degMode ? a * M_PI / 180.0 : a; return sin(t); }
     if (!strcmp(name, "cos"))  { double t = degMode ? a * M_PI / 180.0 : a; return cos(t); }
-    if (!strcmp(name, "tan"))  { double t = degMode ? a * M_PI / 180.0 : a; return tan(t); }
+    if (!strcmp(name, "tan"))  { double t = degMode ? a * M_PI / 180.0 : a; if (!syntaxOnly && fabs(cos(t)) < 1e-12) { failAt(max(0, pos - 1)); return NAN; } return tan(t); }
     if (!strcmp(name, "rad"))  return a * M_PI / 180.0;
     if (!strcmp(name, "sqrt")) return a < 0 ? NAN : sqrt(a);
     if (!strcmp(name, "log"))  return a <= 0 ? NAN : log10(a);
@@ -395,9 +407,11 @@ double Parser::parsePower() {
     if (err) return NAN;
     skipSpaces();
     if (peek() == '^') {
+        int opPos = pos;
         consume();
         double e = parseUnary();       // right-associative
         if (err) return NAN;
+        if (!syntaxOnly && base == 0 && e <= 0) { failAt(opPos); return NAN; }
         if (base < 0 && e != floor(e)) { fail(); return NAN; }  // (-8)^(1/3)
         return pow(base, e);
     }
@@ -417,8 +431,11 @@ double Parser::parseTerm() {
         skipSpaces();
         char c = peek();
         if (c == '*' || c == '/') {
+            int opPos = pos;
             consume();
             double right = parseUnary();
+            if (err) return NAN;
+            if (!syntaxOnly && c == '/' && right == 0) { failAt(opPos); return NAN; }
             left = (c == '*') ? left * right : left / right;
         } else if (c == '(' || isalpha(c) || isdigit(c)) {
             // Implicit multiplication: 2pi, 3(x+1), pi2, (2)3
@@ -471,7 +488,7 @@ double evalCalc(const String& str) {
     double v = p.parseExpr();
     p.skipSpaces();
     if (!p.err && p.s[p.pos] != '\0') p.fail();
-    g_evalErrPos = p.errPos;
+    g_evalErrPos = p.err ? p.errPos : -1;
     return (p.err || isnan(v)) ? NAN : v;
 }
 
@@ -608,6 +625,24 @@ static bool isKnownWord(const String& w) {
     for (int i = 0; words[i]; i++)
         if (w == words[i]) return true;
     return false;
+}
+
+// Check a single equation side with variables replaced by one character.
+// The replacement keeps all parser offsets aligned with the original input.
+static int syntaxErrorPos(const String& side, bool allowVariables) {
+    String probe = side;
+    if (allowVariables) {
+        for (int i = 0; i < (int)probe.length();) {
+            if (!isalpha(probe[i])) { i++; continue; }
+            int start = i;
+            while (i < (int)probe.length() && isalpha(probe[i])) i++;
+            if (i - start == 1 && islower(probe[start])) probe.setCharAt(start, '1');
+        }
+    }
+    syntaxOnly = true;
+    evalCalc(probe);
+    syntaxOnly = false;
+    return g_evalErrPos;
 }
 
 // Collect distinct single-letter variables. Multi-letter unknown runs
@@ -842,7 +877,28 @@ static String factorString(long long n) {
 // ─────────────────────────────────────────────
 String solveExpression(String expr) {
     expr.replace(":", "/");
+    int leadingSpaces = 0;
+    while (leadingSpaces < (int)expr.length() && expr[leadingSpaces] == ' ') leadingSpaces++;
     expr.trim();
+
+    // Validate each side before numerical solving, preserving offsets in the
+    // original expression. Commas inside function calls are not separators.
+    int depthCheck = 0, segmentStart = 0;
+    bool equations = expr.indexOf('=') >= 0;
+    bool factorCall = expr.startsWith("Factor(") && expr.endsWith(")");
+    if (!factorCall) {
+        for (int i = 0; i <= (int)expr.length(); i++) {
+            char c = i < (int)expr.length() ? expr[i] : '\0';
+            if (c == '(') depthCheck++;
+            else if (c == ')') depthCheck--;
+            if (c == '\0' || (depthCheck == 0 && (c == '=' || c == ','))) {
+                String part = expr.substring(segmentStart, i);
+                int bad = syntaxErrorPos(part, equations);
+                if (bad >= 0) return "error @" + String(leadingSpaces + segmentStart + bad + 1);
+                segmentStart = i + 1;
+            }
+        }
+    }
 
     // ── Factor(n) special form (string result) ──
     {
@@ -851,7 +907,10 @@ String solveExpression(String expr) {
         if (low.startsWith("factor(") && expr.endsWith(")")) {
             String inner = expr.substring(7, expr.length() - 1);
             double v = evalCalc(inner);
-            if (isnan(v)) return "error";
+            if (isnan(v)) {
+                if (g_evalErrPos >= 0) return "error @" + String(leadingSpaces + 7 + g_evalErrPos + 1);
+                return "error";
+            }
             long long n = llround(v);
             if (fabs(v - n) > 1e-9 || fabs(v) > 1e9) return "error";
             return "= " + factorString(n);
@@ -907,7 +966,7 @@ String solveExpression(String expr) {
     double v = evalCalc(expr);
     if (isnan(v)) {
         if (g_evalErrPos >= 0 && g_evalErrPos < (int)expr.length())
-            return "error @" + String(g_evalErrPos + 1);
+            return "error @" + String(g_evalErrPos + leadingSpaces + 1);
         return "error";
     }
     lastAns = v; hasAns = true;
@@ -1076,15 +1135,36 @@ void updateExprLine() {
     int endPos = winStart + MAXVIS;
     if (endPos > (int)eq.length()) endPos = eq.length();
 
-    String visible = eq.substring(winStart, cursorPos)
-                   + (cursorOn ? "|" : " ")
-                   + eq.substring(cursorPos, endPos);
-
-    canvas.setTextColor(browsing ? C_GRAY : C_WHITE);
+    String beforeCursor = eq.substring(winStart, cursorPos);
+    String visible = eq.substring(winStart, endPos);
     canvas.setFont(&fonts::FreeSansBold12pt7b);
     String prefix = (winStart > 0) ? "<" : "";
     String suffix = (endPos < (int)eq.length()) ? ">" : "";
-    canvas.drawString(prefix + visible + suffix, 5, Y_EXPR - CANVAS_Y);
+    const int textX = 5;
+    const int textY = Y_EXPR - CANVAS_Y;
+
+    // Highlight the actual offending character without changing the layout.
+    int errPos = browsing ? -1 : displayErrPos;
+    if (!browsing && displayErrPos == -2 && visible.length() > 0) {
+        canvas.fillRect(textX + canvas.textWidth(prefix.c_str()) - 1, textY - 2,
+                        canvas.textWidth(visible.c_str()) + 2, 20, C_ERROR_BG);
+    } else if (errPos >= winStart && errPos < endPos) {
+        String beforeError = eq.substring(winStart, errPos);
+        String badChar = eq.substring(errPos, errPos + 1);
+        int errorX = textX + canvas.textWidth(prefix.c_str()) + canvas.textWidth(beforeError.c_str());
+        int errorW = max(1, (int)canvas.textWidth(badChar.c_str()));
+        canvas.fillRect(errorX - 1, textY - 2, errorW + 2, 20, C_ERROR_BG);
+    }
+
+    canvas.setTextColor(browsing ? C_GRAY : C_WHITE);
+    canvas.drawString(prefix + visible + suffix, textX, textY);
+
+    // The cursor is an overlay now, not a "|" inserted into the string.
+    // Characters therefore keep their exact positions while it blinks.
+    if (cursorOn && !browsing) {
+        int cursorX = textX + canvas.textWidth(prefix.c_str()) + canvas.textWidth(beforeCursor.c_str());
+        canvas.drawFastVLine(cursorX, textY - 2, 20, C_WHITE);
+    }
 
     // ── Result ──
     String res = browsing ? histRes[histLen - 1 - histBrowse] : resultStr;
@@ -1139,7 +1219,10 @@ void updateConverter() {
     // Input row: source unit and editable number.
     canvas.setTextColor(C_WHITE);
     canvas.drawString(convFrom.label, 10, 32 - CANVAS_Y);
-    int inputX = 58;
+    // Keep the original two-character-unit spacing, then shift the field by
+    // the actual width difference for shorter or longer unit labels.
+    const int referenceUnitWidth = canvas.textWidth("KM");
+    int inputX = 58 + canvas.textWidth(convFrom.label) - referenceUnitWidth;
     if (convCursor < convWinStart) convWinStart = convCursor;
     if (convCursor > convWinStart + MAXVIS - 1) convWinStart = convCursor - MAXVIS + 1;
     int end = min((int)convInput.length(), convWinStart + MAXVIS);
@@ -1158,7 +1241,8 @@ void updateConverter() {
     if (convInput.length() > 0) {
         double value = evalCalc(convInput);
         canvas.setTextColor(isnan(value) ? C_GRAY : C_WHITE);
-        canvas.drawString(isnan(value) ? "error" : fmtVal(convertValue(value)), inputX, 86 - CANVAS_Y);
+        int outputX = 58 + canvas.textWidth(convTo.label) - referenceUnitWidth;
+        canvas.drawString(isnan(value) ? "error" : fmtVal(convertValue(value)), outputX, 86 - CANVAS_Y);
     }
     canvas.pushSprite(0, CANVAS_Y);
 }
@@ -1211,15 +1295,53 @@ void insertText(const String& s, int cursorOffset) {
     eq = eq.substring(0, cursorPos) + s + eq.substring(cursorPos);
     cursorPos += cursorOffset;
     resultStr = "";
+    displayErrPos = -1;
     updateExprLine();
 }
 
 void doBackspace() {
     if (histBrowse >= 0) histBrowse = -1;
     if (cursorPos > 0) {
-        eq = eq.substring(0, cursorPos - 1) + eq.substring(cursorPos);
-        cursorPos--;
+        int open = -1;
+        if (eq[cursorPos - 1] == '(') open = cursorPos - 1;
+        else if (isalpha(eq[cursorPos - 1])) {
+            int end = cursorPos;
+            while (end < (int)eq.length() && isalpha(eq[end])) end++;
+            if (end < (int)eq.length() && eq[end] == '(') open = end;
+        }
+        else if (eq[cursorPos - 1] == ')') {
+            int depth = 1;
+            for (int i = cursorPos - 2; i >= 0; i--) {
+                if (eq[i] == ')') depth++;
+                else if (eq[i] == '(' && --depth == 0) { open = i; break; }
+            }
+        }
+        int start = open;
+        while (start > 0 && isalpha(eq[start - 1])) start--;
+        String name = open >= 0 ? eq.substring(start, open) : "";
+        bool functionName = name == "Sin" || name == "Cos" || name == "Tan" || name == "Rad" ||
+                            name == "Sqrt" || name == "Log" || name == "Ln" || name == "Abs" ||
+                            name == "Floor" || name == "Ceil" || name == "Round" || name == "Gcd" ||
+                            name == "Lcm" || name == "Factor";
+        int close = -1;
+        if (functionName) {
+            int depth = 1;
+            for (int i = open + 1; i < (int)eq.length(); i++) {
+                if (eq[i] == '(') depth++;
+                else if (eq[i] == ')' && --depth == 0) { close = i; break; }
+            }
+        }
+        if (functionName && close >= 0) {
+            int oldCursor = cursorPos;
+            eq = eq.substring(0, start) + eq.substring(open + 1, close) + eq.substring(close + 1);
+            if (oldCursor <= open + 1) cursorPos = start;
+            else cursorPos = oldCursor - (open - start + 1) - 1;
+        } else {
+            eq = eq.substring(0, cursorPos - 1) + eq.substring(cursorPos);
+            cursorPos--;
+        }
         resultStr = "";
+        displayErrPos = -1;
     }
     updateExprLine();
 }
@@ -1495,6 +1617,15 @@ void loop() {
         if (eq.length() > 0) {
             String lastCompleted = histLen > 0 ? histExpr[histLen - 1] : "";
             resultStr = solveExpression(eq);
+            displayErrPos = -1;
+            if (resultStr.startsWith("error @"))
+                displayErrPos = resultStr.substring(7).toInt() - 1;
+            else if (resultStr == "error")
+                displayErrPos = -2;
+            if (displayErrPos >= (int)eq.length() && eq.length() > 0)
+                displayErrPos = eq.length() - 1; // missing character at end
+            if (displayErrPos >= 0 && displayErrPos < (int)eq.length())
+                cursorPos = displayErrPos;
             addHistory(eq, resultStr);
             histBrowse = -1;
             previousExpr = lastCompleted;
@@ -1565,7 +1696,9 @@ void loop() {
         }
 
         // Calculator-valid characters
-        if (isdigit(c) || isalpha(c) ||
+        // Uppercase input is reserved for menu-inserted constants/functions.
+        // Physical Caps+letter presses are ignored in calculator mode.
+        if (isdigit(c) || (isalpha(c) && islower(c)) ||
             c == '+' || c == '-' || c == '*' ||
             c == '=' || c == ' ' || c == '^' ||
             c == '%' || c == '!') {
