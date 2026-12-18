@@ -1,6 +1,6 @@
 # adv_calc — Advanced Calculator for M5Stack Cardputer ADV
 
-**v2.0 for Cardputer ADV** — [Download the firmware and read the release notes](https://github.com/flamyez/adv_calc/releases/tag/v2.0). The current Arduino sketch is [v2/v2.ino](v2/v2.ino). The guide below describes v1.3.
+**v2.0 for Cardputer ADV** — [Download the firmware and read the release notes](https://github.com/flamyez/adv_calc/releases/tag/v2.0). The current Arduino sketch is [adv_calc.ino](adv_calc.ino). The guide below describes v1.3.
 
 
 ```
@@ -123,3 +123,25 @@ Replace `COM3` with your actual port (`/dev/ttyUSBx` on Linux/Mac).
 ## License
 
 MIT — do whatever you want, just don't claim you wrote it from scratch.
+
+MIT License
+
+Copyright (c) 2026 flamyez
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
