@@ -1,9 +1,6 @@
-# adv_calc — Advanced Calculator for M5Stack Cardputer ADV
+# adv_calc
 
-**v2.0 for Cardputer ADV** — [Download the firmware and read the release notes](https://github.com/flamyez/adv_calc/releases/tag/v2.0). The current Arduino sketch is [adv_calc.ino](adv_calc.ino). The guide below describes v1.3.
-
-
-```
+```text
              .___                             .__          
  _____     __| _/__  __           ____ _____  |  |   ____  
  \__  \   / __ |\  \/ /  ______ _/ ___\\__  \ |  | _/ ___\ 
@@ -12,136 +9,66 @@
       \/      \/                     \/     \/          \/ 
 ```
 
-A scientific calculator for the **M5Stack Cardputer ADV**, written in C++ (Arduino IDE).  
-Supports arithmetic, equality checks, and linear equation solving — all on a device the size of a credit card.
+A keyboard-driven scientific calculator for the **M5Stack Cardputer ADV**. Solve an equation, convert units, or plot a function on the 240 × 135 display.
 
----
+[Download the v2.0 firmware](https://github.com/flamyez/adv_calc/releases/tag/v2.0)
 
-## Features
+## Calculator
 
-### Arithmetic
-Standard expressions with correct operator precedence, parentheses, and scientific functions.
+Type an expression and press **Enter**. Open the function menu with **Fn** to insert functions and constants. Use **Ans** to carry the last numeric result into the next calculation.
 
-```
-7^2*9         →  = 441
-3*Pi          →  =~ 9.42478
-Sin(Rad(45))  →  =~ 0.707107
-Sqrt(144)     →  = 12
-```
+| Try | Result |
+| --- | --- |
+| `Sin(30)` in degree mode | `0.5` |
+| `x^2=16` | Both real roots, −4 and 4 |
+| `(x^2)^4` | `x^8` |
 
-![Arithmetic example](screenshots/arithmetic.jpg)
+When the calculator can locate an error, it highlights the offending part of the expression. To unwrap a function, place the cursor in its name and press **Del**. For example, `Sin(2+3)` becomes `2+3`.
 
-### Equality Check
-Verify whether an expression is mathematically true or false.
+## Unit converter
 
-```
-Sin(90)*8*Pi = 23  →  False
-2^8 = 256          →  True
-Sqrt(9) = 3        →  True
-```
+Press **Fn** to choose units. Move left or right to pick a category and up or down to pick a unit. Press **Enter** on the source unit, then on the destination unit. For example, select **Data → GiB → MiB** and enter `1` to get `1024`.
 
-![Equality check example](screenshots/equality.jpg)
+The 11 categories are length, mass, temperature, volume, time, area, pressure, energy, power, angle, and data size.
 
-### Linear Equation Solver
-Solve for a single variable. Variable can be on either side of the equation.
+## Graphs
 
-```
-7(x+6) = x     →  x = -7
-2x + 3 = 6     →  x =~ 1.5
-2 + 3 = x      →  x = 5
-3*Pi = x       →  x =~ 9.4248
-```
+Enter a function of `x`, such as `Sin(x)` or `x^2-4`, and press **Enter** to plot it. Hold **Ctrl + arrow** to pan. Use **Ctrl + plus** or **Ctrl + minus** to zoom.
 
-![Equation solver example](screenshots/equation.jpg)
+## Navigation and settings
 
-### Built-in Function Menu
-Press **Fn** to open the function picker: `Sin()` `Cos()` `Tan()` `Rad()` `Pi` `E` `Sqrt()`  
-Navigate with **↑ ↓**, confirm with **OK**.
+- **Tab** focuses the bottom row of icons. Use **← / →** to choose a screen, **Enter** to open it, or **Tab** again to cancel.
+- **Hold Opt** to see the controls for the current screen.
+- **Hold ← / →** to move through an expression. **Hold Del** to erase repeatedly.
+- In **Settings**, choose a theme, adjust brightness and dimming, set the startup angle mode, or switch between live and on-demand calculation. If the SD card and internal memory contain different settings, you can choose which copy to keep.
 
----
+## Screenshots
 
-## Controls
-
-| Key | Action |
-|-----|--------|
-| `OK` | Solve / evaluate |
-| `DEL` | Backspace |
-| `,` | Cursor left |
-| `/` | Cursor right |
-| `Caps` + `→` | Insert `/` (divide) |
-| `Caps` + `↓` | Insert `.` (decimal point) |
-| `Fn` | Open function menu |
-| `Opt` | Toggle help screen |
-
----
+| Calculator | Unit converter |
+| --- | --- |
+| ![Calculator on the Cardputer ADV](screenshots/calculator.jpg) | ![Unit converter on the Cardputer ADV](screenshots/converter.jpg) |
+| **Graph plotter** | **Theme settings** |
+| ![Function graph on the Cardputer ADV](screenshots/graph.jpg) | ![Theme settings on the Cardputer ADV](screenshots/themes.jpg) |
 
 ## Installation
 
-Download the latest `adv_calc-v1.3.bin` from [**Releases**](https://github.com/flamyez/adv_calc/releases/latest).
+Download `adv_calc-v2.0.bin` from the release above. It is a merged image for the Cardputer ADV with 8 MiB of flash. Writing it at offset `0x0` replaces the installed firmware and overwrites settings stored in internal flash.
 
-### Option A — SD card via Launcher *(recommended)*
-No need to reflash every time — just swap the `.bin` on the SD card when you want to use it.
+Connect the device over USB and substitute its serial port for `COM3` if needed.
 
-1. Copy `adv_calc-v1.3.bin` to the root of your SD card
-2. Insert SD card into Cardputer ADV
-3. Open Launcher → select the `.bin` → install
-
-### Option B — Flash directly
-Replaces whatever is currently on the device. Good if you don't use the Launcher.
-
-**Using [web.esphome.io](https://web.esphome.io) (browser, no install needed):**
-1. Connect Cardputer ADV via USB
-2. Open web.esphome.io → **Install** → pick `adv_calc-v1.3.bin`
-3. Done
-
-**Using esptool (command line):**
-```bash
-esptool.py --chip esp32s3 --port COM3 --baud 1500000 \
-  write_flash 0x0 adv_calc-v1.3.bin
+```sh
+esptool.py --chip esp32s3 --port COM3 write_flash 0x0 adv_calc-v2.0.bin
 ```
-Replace `COM3` with your actual port (`/dev/ttyUSBx` on Linux/Mac).
 
----
+## Build from source
 
-## Building from source
+Install the Espressif ESP32 board package and the M5Cardputer library with its dependencies. Clone the repository into a folder named `adv_calc`. From that folder, run:
 
-**Requirements:**
-- Arduino IDE 2.x
-- Board: `ESP32S3 Dev Module` (via Espressif ESP32 board package v3.x)
-- Flash Size: `8MB`
-- Partition Scheme: `8M with spiffs`
-- Library: [`M5Cardputer`](https://github.com/m5stack/M5Cardputer) ≥ 1.1.1 (includes M5Unified + M5GFX)
-
-**Steps:**
-1. Clone this repo
-2. Open `adv_calc/adv_calc.ino` in Arduino IDE
-3. Select board settings above
-4. **Sketch → Export Compiled Binary** to get a `.bin`, or just **Upload** directly
-
----
+```sh
+arduino-cli compile --fqbn esp32:esp32:esp32s3:FlashSize=8M .
+arduino-cli upload --port COM3 --fqbn esp32:esp32:esp32s3:FlashSize=8M .
+```
 
 ## License
 
-MIT — do whatever you want, just don't claim you wrote it from scratch.
-
-MIT License
-
-Copyright (c) 2026 flamyez
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+The firmware uses the [MIT License](LICENSE). IBM Plex Mono uses the [SIL Open Font License](fonts/OFL.txt).
