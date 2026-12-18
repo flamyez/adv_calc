@@ -1,5 +1,8 @@
 # adv_calc — Advanced Calculator for M5Stack Cardputer ADV
 
+**v2.0 for Cardputer ADV** — [Download the firmware and read the release notes](https://github.com/flamyez/adv_calc/releases/tag/v2.0). The current Arduino sketch is [v2/v2.ino](v2/v2.ino). The guide below describes v1.3.
+
+
 ```
              .___                             .__          
  _____     __| _/__  __           ____ _____  |  |   ____  
