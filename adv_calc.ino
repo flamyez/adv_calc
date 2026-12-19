@@ -229,7 +229,6 @@ void handleKey(char key, bool enter) {
             else converter.navigateMenu(key);
         } else if (enter) {
             converter.calculate();
-            if (converter.result.length()) rise(converterResult, 6);
         } else {
             const int before = converter.input.length();
             converter.edit(key, Options::cfg.live);
@@ -449,6 +448,11 @@ void loop() {
     }
     if(Options::message.length()){banner=Options::message;Options::message="";bannerAt=now;dirty=true;}
     if(banner.length() && now-bannerAt>=2200){banner="";dirty=true;}
+    if (converter.resultAnimationPending) {
+        converter.resultAnimationPending = false;
+        rise(converterResult, 6);
+        dirty = true;
+    }
     if (help.update(now)) dirty = true;
     if (!dimmed && Options::cfg.timeout!=4 && now - lastActivity > Options::seconds[Options::cfg.timeout]*1000UL) {
         dimmed = true;

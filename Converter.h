@@ -40,7 +40,10 @@ struct V2Converter {
     bool menuOpen = false;
     int menuCategory = 0, menuUnit = 0, menuSource = -1;
 
+    bool resultAnimationPending = false;
+
     void calculate() {
+        resultAnimationPending = input.length() > 0;
         resultScroll = 0;
         result = "";
         if (input.length() == 0) return;

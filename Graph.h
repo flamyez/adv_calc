@@ -10,8 +10,6 @@ struct Segment {
 
 class State {
     static constexpr double radianHalfX = 6.283185307179586;
-    static constexpr double degreeHalfX = 360;
-    static constexpr double defaultHalfY = 1.5;
     static constexpr int maxWidth = 240;
     static constexpr int maxSubdivisionDepth = 3;
     // The finest midpoint probe is at 1/16 of a pixel. Cache world-space
@@ -25,7 +23,6 @@ class State {
     bool degrees = false;
     double ans = 0;
     bool hasAns = false;
-    bool contextSet = false;
     bool dirty = true;
     int cachedWidth = 0;
     int cachedHeight = 0;
@@ -42,7 +39,7 @@ class State {
             slot.y[index] = sampleAt(left + pixel * step, y) ? y : NAN;
             slot.known |= bit;
         }
-        return (0.5 - (slot.y[index] - centerY) / halfY * 0.5) * (height - 1);
+        return (0.5 - (slot.y[index] - centerY) / verticalHalfSpan(cachedWidth, height) * 0.5) * (height - 1);
     }
 
     static bool clip(double x0, double x1, int height, double y0, double y1,
@@ -95,13 +92,11 @@ public:
     double centerX = 0;
     double centerY = 0;
     double halfX = radianHalfX;
-    double halfY = defaultHalfY;
+    double verticalHalfSpan(int width, int height) const {
+        return halfX * (height - 1) / (width - 1);
+    }
 
     void setContext(bool deg, double last, bool available) {
-        if (!contextSet) {
-            contextSet = true;
-            if (halfX == radianHalfX && deg) halfX = degreeHalfX;
-        }
         if (degrees != deg || hasAns != available || (available && ans != last))
             dirty = true;
         degrees = deg;
@@ -123,7 +118,7 @@ public:
     void panPixels(int dx, int dy, int width, int height) {
         if (width < 2 || height < 2 || (!dx && !dy)) return;
         centerX += dx * (2 * halfX / (width - 1));
-        centerY += dy * (2 * halfY / (height - 1));
+        centerY += dy * (2 * halfX / (width - 1));
         rebuild = true;
         if (dirty || width != cachedWidth || abs(dx) >= width) {
             dirty = true;
@@ -140,14 +135,12 @@ public:
         const double nextHalfX = halfX * factor;
         if (nextHalfX < 1e-4 || nextHalfX > 1e6) return;
         halfX = nextHalfX;
-        halfY *= factor;
         dirty = true;
     }
 
     void resetView() {
         centerX = centerY = 0;
-        halfX = degrees ? degreeHalfX : radianHalfX;
-        halfY = defaultHalfY;
+        halfX = radianHalfX;
         dirty = true;
     }
 

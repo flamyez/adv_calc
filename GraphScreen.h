@@ -125,8 +125,8 @@ inline void drawGraph(M5Canvas& canvas, Graph::State& state, const String& input
 
     const double minX = state.centerX - state.halfX;
     const double maxX = state.centerX + state.halfX;
-    const double minY = state.centerY - state.halfY;
-    const double maxY = state.centerY + state.halfY;
+    const double minY = state.centerY - state.verticalHalfSpan(width, height);
+    const double maxY = state.centerY + state.verticalHalfSpan(width, height);
     canvas.drawRect(left, top, width, height, blend(palette.line, palette.paper));
     drawGrid(canvas, palette, minX, maxX, true);
     drawGrid(canvas, palette, minY, maxY, false);

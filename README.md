@@ -11,7 +11,7 @@
 
 A keyboard-driven scientific calculator for the **M5Stack Cardputer ADV**. Solve an equation, convert units, or plot a function on the 240 × 135 display.
 
-[Download the v2.0 firmware](https://github.com/flamyez/adv_calc/releases/tag/v2.0)
+[Download the v2.1 firmware](https://github.com/flamyez/adv_calc/releases/tag/v2.1)
 
 ## Calculator
 
@@ -52,12 +52,12 @@ Enter a function of `x`, such as `Sin(x)` or `x^2-4`, and press **Enter** to plo
 
 ## Installation
 
-Download `adv_calc-v2.0.bin` from the release above. It is a merged image for the Cardputer ADV with 8 MiB of flash. Writing it at offset `0x0` replaces the installed firmware and overwrites settings stored in internal flash.
+Download `adv_calc-v2.1.bin` from the release above. It is a merged image for the Cardputer ADV with 8 MiB of flash. Writing it at offset `0x0` replaces the installed firmware and overwrites settings stored in internal flash.
 
 Connect the device over USB and substitute its serial port for `COM3` if needed.
 
 ```sh
-esptool.py --chip esp32s3 --port COM3 write_flash 0x0 adv_calc-v2.0.bin
+esptool.py --chip esp32s3 --port COM3 write_flash 0x0 adv_calc-v2.1.bin
 ```
 
 ## Build from source
