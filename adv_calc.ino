@@ -7,6 +7,8 @@
 #include "ConverterScreen.h"
 #include "GraphScreen.h"
 #include "SettingsScreen.h"
+#include "Evaluate.h"
+#include "WifiPanel.h"
 
 // Nested expressions keep polynomial coefficients on the calculator task stack.
 SET_LOOP_TASK_STACK_SIZE(64 * 1024);
@@ -17,7 +19,7 @@ int caret = 0, errorAt = -1, battery = -1;
 bool dark = true, degrees = false, hasAnswer = false;
 double answer = 0;
 
-enum Panel { Calculator, Functions, Settings, Convert, Plot };
+enum Panel { Calculator, Functions, Settings, Convert, Plot, Wireless };
 V2Converter converter;
 int focusIcon = -1;
 Panel panel = Calculator, menuOwner = Calculator;
@@ -25,7 +27,7 @@ Graph::State graph;
 String graphInput = "Sin(x)";
 int graphCaret = 6;
 bool graphEditor() { return panel == Plot || (panel == Functions && menuOwner == Plot); }
-int activeIcon() { return panel == Plot ? 2 : panel == Convert ? 1 : panel == Settings ? 3 : 0; }
+int activeIcon() { return panel == Plot ? 2 : panel == Convert ? 1 : panel == Wireless ? 3 : panel == Settings ? 4 : 0; }
 CalcScreen::Motion caretMotion(10, 90);
 CalcScreen::Motion converterCaretMotion(10, 90), graphCaretMotion(35, 90);
 CalcScreen::Motion graphReveal(GraphScreen::width - 1, 190);
@@ -165,31 +167,7 @@ void solve(bool preview) {
     resultOffset.snap(6);
     resultOffset.move(0, millis());
     String label;
-    Engine::Result value;
-    if (Engine::systemSeparator(expression) >= 0) {
-        char secondVariable = 0;
-        double secondValue = 0;
-        value = Engine::solveSystem(expression, degrees, answer, hasAnswer, label, secondVariable, secondValue);
-        if (value.error < 0 && isfinite(value.value)) {
-            char pair[64];
-            snprintf(pair, sizeof(pair), "= %.10g, %c = %.10g", value.value, secondVariable, secondValue);
-            label += pair;
-        }
-    } else {
-        Engine::Solutions solutions{};
-        value = Engine::Parser(expression.c_str(), degrees, answer, hasAnswer).run(&label, &solutions);
-        if (value.error >= 0 && !value.overflow && expression.indexOf('=') < 0) {
-            auto simplified = Engine::simplify(expression.c_str(), degrees, answer, hasAnswer);
-            if (simplified.supported) {
-                label = simplified.value;
-                if (simplified.domain.length()) {
-                    label += "   ";
-                    label += simplified.domain;
-                }
-                value = {NAN, -1};
-            }
-        }
-    }
+    auto value = evaluateFormula(expression, degrees, answer, hasAnswer, label);
     errorAt = value.error;
     if (errorAt >= 0) {
         if (errorAt >= (int)expression.length()) errorAt = expression.length() - 1;
@@ -198,29 +176,32 @@ void solve(bool preview) {
         return;
     }
     if(!preview){previous=lastSolved;lastSolved=expression;}
-    if (!isfinite(value.value)) {
-        result = label;
-        return;
+    if (!preview && isfinite(value.value)) {
+        answer = value.value;
+        hasAnswer = true;
     }
-    if(!preview){answer=value.value;hasAnswer=true;}
-    char number[32];
-    snprintf(number, sizeof(number), "= %.10g", value.value);
-    result = label.length() ? label : String(number);
+    result = label;
 }
 
 void handleKey(char key, bool enter) {
     int dx = (key == '/') - (key == ',');
     int dy = (key == '.') - (key == ';');
     if (focusIcon >= 0) {
-        if (dx) focusIcon = (focusIcon + dx + 4) % 4;
+        if (dx) focusIcon = (focusIcon + dx + 5) % 5;
         if (enter) {
-            if(panel==Settings && focusIcon!=3 && !SetupUI::leave()){focusIcon=-1;return;}
-            if(focusIcon==3){SetupUI::mask=0;Options::listThemes();if(SetupUI::tab==2)SetupUI::row=SetupUI::activeThemeRow();}
+            if(panel==Settings && focusIcon!=4 && !SetupUI::leave()){focusIcon=-1;return;}
+            if(panel==Wireless && focusIcon!=3) WifiPanel::leave();
+            if(panel!=Wireless && focusIcon==3) WifiPanel::load();
+            if(focusIcon==4){SetupUI::mask=0;Options::listThemes();if(SetupUI::tab==2)SetupUI::row=SetupUI::activeThemeRow();}
             previewPending=false;
-            panel = focusIcon == 1 ? Convert : focusIcon == 2 ? Plot : focusIcon == 3 ? Settings : Calculator;
+            panel = focusIcon == 1 ? Convert : focusIcon == 2 ? Plot : focusIcon == 3 ? Wireless : focusIcon == 4 ? Settings : Calculator;
             converterFirst = graphFirst = -1;
             focusIcon = -1;
         }
+        return;
+    }
+    if (panel == Wireless) {
+        WifiPanel::key(key, enter, degrees);
         return;
     }
     if (panel == Convert) {
@@ -284,6 +265,7 @@ void render(uint32_t now) {
                   graphCaretMotion, graphFirst, now, graphInsertion, graphInsertionEnd, graphGlyph.value(now), graphReveal.value(now));
     } else if (panel == Convert) drawConverter(frame, converter, blink && focusIcon < 0 && !converter.menuOpen, dark, degrees, battery,
                   converterCaretMotion, converterFirst, now, converterInsertion, converterInsertion + 1, converterGlyph.value(now), converterResult.value(now));
+    else if(panel==Wireless) WifiPanel::draw(frame);
     else if(panel!=Settings) drawCalculator(frame, expression, caret, blink && focusIcon < 0 && panel == Calculator,
                    caretMotion, now, insertedStart, insertedEnd, glyphOffset.value(now),
                    previous, result, resultPage, resultOffset.value(now), errorAt, dark, degrees, battery);
@@ -297,7 +279,7 @@ void render(uint32_t now) {
     frame.setFont(&Plex::SemiBold10);
     frame.setTextSize(1);
     frame.setTextColor(fg);
-    const bool fn = panel != Convert && panel != Settings && functionX.value(now) < QuickHelp::screenWidth;
+    const bool fn = panel != Wireless && panel != Convert && panel != Settings && functionX.value(now) < QuickHelp::screenWidth;
     if (panel==Settings) SetupUI::draw(frame);
     if (fn) {
         int x=functionX.value(now),width=QuickHelp::panelWidth;
@@ -315,6 +297,7 @@ void render(uint32_t now) {
     if (panel == Convert && unitX.value(now) < 240) drawConverterPicker(frame, converter, dark, unitX.value(now));
     const QuickHelp::Context helpContext = focusIcon >= 0 ? QuickHelp::Navigation :
         panel == Convert ? (converter.menuOpen ? QuickHelp::Units : QuickHelp::Conversion) :
+        panel == Wireless ? QuickHelp::WifiHelp :
         panel == Plot ? QuickHelp::GraphHelp :
         panel == Functions ? QuickHelp::FunctionMenu :
         panel == Settings ? QuickHelp::SettingsMenu : QuickHelp::Expression;
@@ -376,6 +359,7 @@ void loop() {
             if (!prior.opt) help.press(now);
             else if (!keys.opt) help.release(now);
         } else if (keys.tab && !prior.tab) {
+            WifiPanel::editing = false;
             if (panel == Convert) converter.closeMenu();
             if (panel == Functions) panel = menuOwner;
             focusIcon = focusIcon >= 0 ? -1 : activeIcon();
@@ -384,6 +368,8 @@ void loop() {
         } else if (focusIcon < 0 && keys.fn && !prior.fn && (panel == Calculator || panel == Plot || panel == Functions)) {
             if (panel == Functions) panel = menuOwner;
             else { menuOwner = panel; panel = Functions; }
+        } else if (panel == Wireless && focusIcon < 0 && keys.del && !prior.del) {
+            WifiPanel::key(8, false, degrees);
         } else if (focusIcon < 0 && keys.del && !prior.del && editing()) {
             erase();
             repeatKey = 8;
@@ -453,8 +439,10 @@ void loop() {
         rise(converterResult, 6);
         dirty = true;
     }
+    if (panel == Wireless && WifiPanel::tick()) dirty = true;
     if (help.update(now)) dirty = true;
-    if (!dimmed && Options::cfg.timeout!=4 && now - lastActivity > Options::seconds[Options::cfg.timeout]*1000UL) {
+    const bool hosting = panel == Wireless && WifiPanel::phase != WifiPanel::Form;
+    if (!hosting && !dimmed && Options::cfg.timeout!=4 && now - lastActivity > Options::seconds[Options::cfg.timeout]*1000UL) {
         dimmed = true;
         M5Cardputer.Display.setBrightness(0);
     }

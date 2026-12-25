@@ -8,7 +8,7 @@ constexpr uint32_t holdMs = 150;
 constexpr uint32_t noticeMs = 1300;
 constexpr uint32_t slideMs = 110;
 
-enum Context { Expression, FunctionMenu, SettingsMenu, Navigation, Conversion, Units, GraphHelp };
+enum Context { Expression, FunctionMenu, SettingsMenu, Navigation, Conversion, Units, GraphHelp, WifiHelp };
 
 struct Overlay {
     void press(uint32_t now) {
@@ -51,7 +51,7 @@ struct Overlay {
             canvas.fillRect(x, 0, panelWidth, screenHeight, bg);
             canvas.drawFastVLine(x, 0, screenHeight, accent);
             canvas.setTextColor(accent);
-            static const char* const titles[] = {"Calculator", "Functions", "Settings", "Navigation", "Converter", "Units", "Graph"};
+            static const char* const titles[] = {"Calculator", "Functions", "Settings", "Navigation", "Converter", "Units", "Graph", "Wi-Fi"};
             canvas.drawString(titles[context], x + 8, 7);
             canvas.setTextColor(fg);
             static const char* const rows[][7] = {
@@ -62,6 +62,7 @@ struct Overlay {
                 {"Fn  Units", "OK  Convert", "< >  Move cursor", "Ctrl < >  Result", "Shift + Down  .", "DEL  Erase", "Tab  Navigation"},
                 {"< >  Category", "Up / Down  Unit", "OK  From, then to", "Fn  Close", nullptr},
                 {"OK  Plot", "Fn  Functions", "< >  Move cursor", "Hold Ctrl+arrows", "Ctrl +/-  Zoom", "DEL  Erase", "Tab  Navigation"},
+                {"Up / Down  Field", "< >  Mode", "OK  Edit / save", "Esc  End edit", "DEL  Erase", "OK  Stop host", "Tab  Navigation"},
             };
             for (int i = 0; i < 7 && rows[context][i]; ++i)
                 canvas.drawString(rows[context][i], x + 8, 24 + i * 15);

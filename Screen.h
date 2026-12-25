@@ -42,7 +42,7 @@ struct Motion {
 inline void footer(M5Canvas& c, const Palette& p, int active, int focus,
                    int outlineX, int outlineWidth) {
     const uint16_t idle = p.paper == light.paper ? 0xAD96 : 0x52AA;
-    const uint16_t gear = active == 3 ? p.ink : idle;
+    const uint16_t gear = active == 4 ? p.ink : idle;
     c.setTextDatum(TL_DATUM);
     c.fillRect(0, 115, 240, 20, p.bar);
     c.drawFastHLine(0, 115, 240, p.line);
@@ -63,12 +63,23 @@ inline void footer(M5Canvas& c, const Palette& p, int active, int focus,
     c.drawLine(57, 127, 60, 124, plot);
     c.drawLine(60, 124, 63, 126, plot);
     c.drawLine(63, 126, 67, 121, plot);
-    c.fillCircle(84, 125, 5, gear);
-    c.fillRect(83, 118, 3, 15, gear);
-    c.fillRect(77, 124, 15, 3, gear);
+    const auto wifi = active == 3 ? p.ink : idle;
+    // Three concentric arcs above the shared centre.
+    for (int y = 1; y <= 11; ++y) {
+        for (int x = -min(y, 7); x <= min(y, 7); ++x) {
+            int r2 = x*x + y*y;
+            if ((r2 >= 90 && r2 <= 121) || (r2 >= 42 && r2 <= 64) ||
+                (r2 >= 12 && r2 <= 25))
+                c.drawPixel(84+x, 130-y, wifi);
+        }
+    }
+    c.fillCircle(84, 130, 1, wifi);
+    c.fillCircle(107, 125, 5, gear);
+    c.fillRect(106, 118, 3, 15, gear);
+    c.fillRect(100, 124, 15, 3, gear);
     for (int dx : {-5, 3})
-        for (int dy : {-5, 3}) c.fillRect(84+dx,125+dy,3,3,gear);
-    c.fillCircle(84, 125, 2, p.bar);
+        for (int dy : {-5, 3}) c.fillRect(107+dx,125+dy,3,3,gear);
+    c.fillCircle(107, 125, 2, p.bar);
     c.setFont(&Plex::Regular10);
     c.setTextColor(p.ink);
     if (outlineWidth > 0) {
@@ -77,7 +88,7 @@ inline void footer(M5Canvas& c, const Palette& p, int active, int focus,
     }
     if (focus >= 0) {
         c.setTextColor(p.accent);
-        const char* names[] = {"Calculator", "Converter", "Graph", "Settings"};
+        const char* names[] = {"Calculator", "Converter", "Graph", "Wi-Fi", "Settings"};
         c.setTextDatum(TR_DATUM);
         c.drawString(names[focus], 230, 122);
         c.setTextDatum(TL_DATUM);

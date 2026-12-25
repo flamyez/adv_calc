@@ -121,6 +121,7 @@ inline bool reset(unsigned mask){
     bool ok=true;
     if ((mask & 5) && (!mounted || SD.cardType()==CARD_NONE)) return false;
     if(mask&1){for(auto path:{file,temp,backup})if(mounted && SD.exists(path) && !SD.remove(path))ok=false;}
+    if(mask&2){Preferences wifi; if(wifi.begin("calc_wifi",false)){if(!wifi.clear())ok=false;}else ok=false;}
     if(mask&2){Preferences p;if(p.begin("adv_calc_v2",false)){if(p.isKey("settings") && !p.remove("settings"))ok=false;}else ok=false;}
     if((mask&4)&&mounted){
         File dir=SD.open("/adv_calc/themes");
